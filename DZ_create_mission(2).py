@@ -10,8 +10,13 @@ import math  # Математические функции (гипотенуза
 from pymavlink import mavutil, mavwp  # для связи с дроном по MAVLink
 from pyproj import Geod  # Точные геодезические расчеты (WGS84)
 
-# Для расчета координат
-geod = Geod(ellps="WGS84")  # ellps="WGS84" = стандарт Земли для GPS
+
+class constant:
+    # Константы
+    DEFAULT_ALT_M = 20 # Стандартная высота полета дрона
+    GPS_FACTOR = 1e7 # Коэффициент конвертации данных из GPS в float
+    geod = Geod(ellps="WGS84")  # Для расчета координат ellps="WGS84" = стандарт Земли для GPS
+    DEFAULT_CONNECTION_IP = 'tcp:127.0.0.1:14550'
 
 
 def connect():
@@ -19,7 +24,7 @@ def connect():
     Подключение к SITL ArduPilot по TCP 127.0.0.1:14550
     и ожидание HEARTBEAT.
     """
-    master = mavutil.mavlink_connection('tcp:127.0.0.1:14550')
+    master = mavutil.mavlink_connection(constant.DEFAULT_CONNECTION_IP)
     master.wait_heartbeat()  # ждет первое сообщение от дрона
 
     print(f"Подключено к системе {master.target_system}, компонент {master.target_component}")
@@ -35,8 +40,8 @@ def get_current_position(master):
     msg = master.recv_match(type='GLOBAL_POSITION_INT', blocking=True)  # Ждем сообщение
     msg = msg.to_dict()  # Преобразуем в словарь Python
 
-    lat = msg["lat"] / 1e7  # degE7 -> градусы (например, 377123456 → 37.7123456°)
-    lon = msg["lon"] / 1e7
+    lat = msg["lat"] / constant.GPS_FACTOR  # degE7 -> градусы (например, 377123456 → 37.7123456°)
+    lon = msg["lon"] / constant.GPS_FACTOR
 
     print(f"Текущие координаты: lat={lat:.7f}, lon={lon:.7f}")
     return lat, lon
@@ -63,8 +68,8 @@ def add_waypoint_latlon(
 
     autocontinue = 1
 
-    lat_int = int(lat_deg * 1e7)
-    lon_int = int(lon_deg * 1e7)
+    lat_int = int(lat_deg * constant.GPS_FACTOR)
+    lon_int = int(lon_deg * constant.GPS_FACTOR)
 
     wp_loader.add(
         mavutil.mavlink.MAVLink_mission_item_int_message(
@@ -114,7 +119,7 @@ def add_waypoint_offset_m(
 
     # Вычисляем новые координаты по геодезии WGS84
     # geod.fwd принимает (lon, lat, azimuth_deg, distance_m)
-    lon_new, lat_new, _ = geod.fwd(base_lon_deg, base_lat_deg, azimuth_deg, distance)
+    lon_new, lat_new, _ = constant.geod.fwd(base_lon_deg, base_lat_deg, azimuth_deg, distance)
 
     # Используем функцию добавления по абсолютным координатам
     add_waypoint_latlon(
@@ -131,7 +136,7 @@ def add_waypoint_offset_m(
     return lat_new, lon_new  # опционально можно использовать снаружи
 
 
-def build_mission(master, lat_deg, lon_deg, alt_m=50.0):
+def build_mission(master, lat_deg, lon_deg, alt_m= constant.DEFAULT_ALT_M):
     """
     Создаем список точек полета
 
@@ -176,6 +181,41 @@ def build_mission(master, lat_deg, lon_deg, alt_m=50.0):
         current=0,
     )
 
+    # Точка 3: смещение в метрах от текущей позиции
+    add_waypoint_offset_m(
+        wp_loader=wp,
+        master=master,
+        base_lat_deg=lat_deg,
+        base_lon_deg=lon_deg,
+        north_m=-150.0,  # на север
+        east_m=100.0,  # на восток
+        alt_m=alt_m,
+        current=0,
+    )
+
+    # Точка 4: смещение в метрах от текущей позиции
+    add_waypoint_offset_m(
+        wp_loader=wp,
+        master=master,
+        base_lat_deg=lat_deg,
+        base_lon_deg=lon_deg,
+        north_m=-150.0,  # на север
+        east_m=-100.0,  # на восток
+        alt_m=alt_m,
+        current=0,
+    )
+
+# Возвращение домой
+    add_waypoint_latlon(
+        wp_loader=wp,
+        master=master,
+        lat_deg=lat_deg,
+        lon_deg=lon_deg,
+        alt_m=alt_m,
+        current=1,
+        command=mavutil.mavlink.MAV_CMD_NAV_RETURN_TO_LAUNCH,
+    )
+
     return wp
 
 
@@ -215,7 +255,7 @@ def main():
     lat, lon = get_current_position(master)
 
     # 3. Создать простую миссию с использованием новых функций
-    wp_loader = build_mission(master, lat, lon, alt_m=20.0)
+    wp_loader = build_mission(master, lat, lon, alt_m= constant.DEFAULT_ALT_M)
 
     # 4. Загрузить полётное задание в контроллер
     upload_mission(master, wp_loader)
