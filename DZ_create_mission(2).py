@@ -13,7 +13,7 @@ from pyproj import Geod  # Точные геодезические расчет�
 
 class constant:
     # Константы
-    DEFAULT_ALT_M = 20 # Стандартная высота полета дрона
+    DEFAULT_ALT_M = 50 # Стандартная высота полета дрона
     GPS_FACTOR = 1e7 # Коэффициент конвертации данных из GPS в float
     geod = Geod(ellps="WGS84")  # Для расчета координат ellps="WGS84" = стандарт Земли для GPS
     DEFAULT_CONNECTION_IP = 'tcp:127.0.0.1:14550'
