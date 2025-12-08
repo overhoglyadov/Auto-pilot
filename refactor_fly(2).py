@@ -3,13 +3,13 @@
 #
 # Автор Верхоглядов Олег Андреевич
 
-# Библиотеки
-from pymavlink import mavutil, mavwp    # Для связи с дроном по MAVLink
-from pyproj import Geod                 # Точные геодезические расчеты (WGS84)
-import math                             # Математические функции (гипотенуза, углы)
+import math  # Математические функции (гипотенуза, углы)
 import sys
-from itertools import count
+
 import constant
+# Библиотеки
+from pymavlink import mavutil, mavwp  # Для связи с дроном по MAVLink
+from pyproj import Geod  # Точные геодезические расчеты (WGS84)
 
 
 # Константы
@@ -195,7 +195,7 @@ def mission (master, lat_deg, lon_deg, alt_m = constant.DEFAULT_ALT_M):
         command = mavutil.mavlink.MAV_CMD_NAV_TAKEOFF
     )
 
-    # Пример точек
+    # Точка 1: смещение в метрах от текущей позиции
     add_waypoint_offset_m(
         wp_loader=wp,
         master=master,
@@ -215,6 +215,30 @@ def mission (master, lat_deg, lon_deg, alt_m = constant.DEFAULT_ALT_M):
         base_lon_deg=lon_deg,
         north_m=150.0,  # на север
         east_m=100.0,  # на восток
+        alt_m=alt_m,
+        current=0,
+    )
+
+    # Точка 3: смещение в метрах от текущей позиции
+    add_waypoint_offset_m(
+        wp_loader=wp,
+        master=master,
+        base_lat_deg=lat_deg,
+        base_lon_deg=lon_deg,
+        north_m=-150.0,  # на север
+        east_m=100.0,  # на восток
+        alt_m=alt_m,
+        current=0,
+    )
+
+    # Точка 4: смещение в метрах от текущей позиции
+    add_waypoint_offset_m(
+        wp_loader=wp,
+        master=master,
+        base_lat_deg=lat_deg,
+        base_lon_deg=lon_deg,
+        north_m=-150.0,  # на север
+        east_m=-100.0,  # на восток
         alt_m=alt_m,
         current=0,
     )
